@@ -1,10 +1,12 @@
-# BIG-IP Virtual Lab – v1.0.0
+# BIG-IP Virtual Lab – v1.0.1
 
 An independent, open-source browser learning lab for network engineers studying BIG-IP administration (CAB1–CAB5), LTM and introductory DNS/GSLB. **No real appliance, license, server, or traffic is required.**
 
 Open `index.html` locally or serve this repository through GitHub Pages. All configuration and lab completion stay in your browser using localStorage. Export a JSON configuration backup before clearing browser data. Never use production IPs, credentials or secrets.
 
 ## Features
+
+- Distinct charcoal/red console theme, inline original line icons, collapsible navigation groups, location breadcrumbs, live device/sync status, compact tables and Basic/Advanced object forms.
 
 - Dashboard, system settings, simulated license/provisioning and software/management configuration.
 - CRUD for interfaces, VLANs, Self IPs, routes, nodes, monitors, pools, profiles, persistence, iRules, virtual servers and DNS/GSLB objects, including reference validation.
