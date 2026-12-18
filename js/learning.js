@@ -1,0 +1,45 @@
+(function(root){
+const labs=[
+["CAB1","Management security","Restrict management HTTPS and SSH to 192.0.2.0/24 and set Port Lockdown to allow-none on all Self IPs.","System → Management; Network → Self IPs. Management ACLs and Self IP port lockdown protect different paths.",s=>s.system.ssh==="192.0.2.0/24"&&s.system.https==="192.0.2.0/24"&&s.objects.selfips.length>0&&s.objects.selfips.every(x=>x.lockdown==="allow-none")],
+["CAB1","Provision modules","Enable LTM and DNS module provisioning in System.","A license permits modules; provisioning allocates resources. This simulator uses toggles.",s=>s.system.provisionLTM&&s.system.provisionDNS],
+["CAB1","Prepare software volume","Select HD1.2 as the boot volume and enter simulated version 17.1.2.","System → Management. Real upgrades require supported paths, image validation and backups.",s=>s.system.bootVolume==="HD1.2"&&s.system.software.includes("17.1.2")],
+["CAB2","Build a DMZ VLAN","Create VLAN dmz, tag 300, on interface 1.2, then Self IP dmz-self 203.0.113.20/24.","Create the VLAN before its Self IP; tag must be unique.",s=>s.objects.vlans.some(x=>x.name==="dmz"&&x.tag===300&&x.interface==="1.2")&&s.objects.selfips.some(x=>x.name==="dmz-self"&&x.address==="203.0.113.20/24"&&x.vlan==="dmz")],
+["CAB2","Source NAT","Enable SNAT Automap on vs_web_https.","Local Traffic → Virtual Servers. SNAT is useful for symmetric return paths.",s=>s.objects.virtuals.some(x=>x.name==="vs_web_https"&&x.snat==="automap")],
+["CAB2","Routing","Create route lab-remote for 203.0.113.0/24 via 192.0.2.1.","Network → Routes. The route is stored; longest-prefix routing is not emulated.",s=>s.objects.routes.some(x=>x.name==="lab-remote"&&x.network==="203.0.113.0/24"&&x.gateway==="192.0.2.1")],
+["CAB3","Build a new backend","Create node app04 at 198.51.100.44 and include app04:80 in pool_web.","Use Nodes then Pools, or create ltm node app04 address 198.51.100.44.",s=>s.objects.nodes.some(x=>x.name==="app04"&&x.address==="198.51.100.44")&&s.objects.pools.some(p=>p.name==="pool_web"&&p.members.includes("app04:80"))],
+["CAB3","Service monitor","Assign http-health to pool_web and ensure all members are reachable.","Monitor health differs from administrative enable/disable.",s=>s.objects.pools.some(p=>p.name==="pool_web"&&p.monitor==="http-health"&&p.members.length&&p.members.every(m=>s.objects.nodes.some(n=>n.name===m.split(":")[0]&&n.online&&n.enabled)))],
+["CAB3","Persistence","Assign source-ip persistence to vs_web_https and send requests from one client.","Persistence can override load balancing for recurring client sessions.",s=>s.objects.virtuals.some(v=>v.name==="vs_web_https"&&v.persistence==="source-ip")&&Object.keys(s.stats.sessions).length>0],
+["CAB3","Ratio balancing","Change pool_web method to ratio-member.","The model uses a weighted round-robin sequence.",s=>s.objects.pools.some(p=>p.name==="pool_web"&&p.method==="ratio-member")],
+["CAB4","Configuration synchronization","Make a change, then synchronize the trusted device pair.","HA → Sync. A peer snapshot is retained locally.",s=>s.ha.paired&&s.ha.trust&&s.ha.sync==="In Sync"&&s.logs.some(l=>l.msg==="Configuration synchronized")],
+["CAB4","Controlled failover","Synchronize and move active traffic to device B.","HA → Force to standby. A healthy trusted peer is required.",s=>s.ha.active==="B"],
+["CAB4","UCS archive","Create a local educational UCS archive from System.","Real UCS archives may contain secrets; the lab archive is JSON and contains fictitious settings.",s=>!!s.archive],
+["CAB5","Restore pool availability","Inject Monitor mismatch in Troubleshooting, diagnose, then restore the service.","Inspect monitor and pool status; clear the fault or choose a suitable monitor.",s=>s.logs.some(l=>l.msg.includes("Monitor mismatch"))&&!s.faults.monitorMismatch&&s.objects.virtuals.some(v=>v.name==="vs_web_https"&&root.Lab.virtualUp(s,v))],
+["CAB5","Fix asymmetric return","Inject return path fault, set SNAT none, send a request, then enable Automap and verify a success.","Inspect the source address and return-path trace.",s=>s.logs.some(l=>l.msg.includes("Asymmetric return path"))&&s.objects.virtuals.some(v=>v.name==="vs_web_https"&&v.snat==="automap")&&s.stats.virtuals.vs_web_https>0],
+["CAB5","Isolate failing backend","Mark web02 unreachable and send traffic through vs_web_https; monitor should exclude it.","Use node health and pool member statistics.",s=>s.objects.nodes.some(n=>n.name==="web02"&&!n.online)&&s.stats.virtuals.vs_web_https>0],
+["DNS","Regional failover","Disable the west data center and resolve www.example.net; east should answer.","GSLB follows data center → server → virtual server → pool → Wide IP relationships.",s=>s.objects.datacenters.some(d=>d.name==="dc-west"&&!d.enabled)&&s.logs.some(l=>l.msg.includes("DNS www.example.net → 203.0.113.100"))]
+];
+const q=[
+["CAB1","Which setting limits connections to services on a Self IP?",["Port Lockdown","Pool ratio","Persistence"],0,"Port Lockdown controls allowed services on Self IPs, not management ACLs."],
+["CAB1","What is provisioning used for?",["Allocating system resources to licensed modules","Creating DNS records","Choosing a pool member"],0,"Provisioning allocates resources; licensing grants entitlement."],
+["CAB1","Before changing software versions, what should you prepare?",["A verified backup and supported upgrade path","A new persistence cookie","Only a Wide IP"],0,"Check compatibility, backups and recovery procedure."],
+["CAB1","Management IP normally belongs to which plane?",["Data plane","Management/control plane","DNS response plane"],1,"Management access is separate from application traffic."],
+["CAB2","A Self IP is associated with which object?",["A VLAN","A pool monitor","A Wide IP"],0,"Self IPs provide L3 addressing for VLANs."],
+["CAB2","What is the full-proxy model?",["Separate client-side and server-side connections","A single transparent electrical circuit","DNS only"],0,"BIG-IP can independently manage client and server connections."],
+["CAB2","What can SNAT Automap help prevent?",["Asymmetric return traffic","Module licensing errors","Incorrect DNS TTL only"],0,"Source translation can make server replies return through BIG-IP."],
+["CAB2","What identifies a pool member?",["Node address plus service port","Only a VLAN tag","Only a management IP"],0,"A member is a service endpoint, typically IP and port."],
+["CAB3","What does a health monitor determine?",["Service availability","User authentication role","Software boot volume"],0,"Health monitors test reachability or application response."],
+["CAB3","Which algorithm rotates eligible members?",["Round Robin","Source Address Persistence","ConfigSync"],0,"Round Robin rotates eligible members."],
+["CAB3","Which profile handles client-side TLS termination?",["Client SSL","TCP only","Cookie persistence"],0,"Client SSL governs TLS on the client-side connection."],
+["CAB3","What happens when a referenced pool is deleted?",["The dependency must be removed first","All interfaces reboot","The license is renewed"],0,"References must be handled before deleting dependent objects."],
+["CAB4","What is ConfigSync for?",["Synchronizing configuration within a device group","Sending HTTP requests","Resolving Wide IPs"],0,"ConfigSync distributes configuration, not normal application traffic."],
+["CAB4","Which feature moves traffic ownership to the peer?",["Failover","Port Lockdown","Ratio"],0,"Failover transfers ownership of traffic groups."],
+["CAB4","Which backup format is typically associated with BIG-IP configuration?",["UCS","PCAP","CSV"],0,"UCS is a configuration archive; the simulator uses JSON."],
+["CAB4","Where would you look for LTM-related events?",["/var/log/ltm","/etc/hosts only","A Wide IP name"],0,"LTM log is a key system event source."],
+["CAB5","A pool has all members unavailable. What should you inspect first?",["Member reachability and monitor configuration","Dashboard color scheme","DNS TTL only"],0,"Check connectivity, service ports and monitor responses."],
+["CAB5","Requests reach servers but replies bypass BIG-IP. What is likely?",["Asymmetric routing","A naming issue","Expired browser storage"],0,"Verify backend routing and SNAT."],
+["CAB5","Which command displays pool operational status?",["show ltm pool","list net vlan","show sys version"],0,"show ltm pool provides runtime pool information."],
+["CAB5","A member is disabled. Does that necessarily mean it is unreachable?",["No, administrative state and health differ","Yes, always","Only for DNS"],0,"Administrative disable and monitor health are different signals."],
+["DNS","Which object represents the DNS name being load balanced?",["Wide IP","Self IP","Trunk"],0,"A Wide IP maps a name to eligible GSLB pools."],
+["DNS","What is a DNS virtual server within a GSLB pool?",["A service endpoint","A management ACL","A software image"],0,"GSLB virtual servers represent application endpoints."]
+];root.Learning={labs,q:q.map((x,i)=>{const shift=(i*7+1)%x[2].length;return [x[0],x[1],x[2].slice(shift).concat(x[2].slice(0,shift)),(x[3]-shift+x[2].length)%x[2].length,x[4]]})};
+})(window);
